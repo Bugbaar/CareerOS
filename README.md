@@ -166,6 +166,13 @@ Measure your career growth.
 
 ---
 
+### Models
+- **TF-IDF + Logistic Regression:** Converts resume text into numerical features and classifies it into one of 24 career categories.
+- Achieved approximately **67% accuracy** on the held-out test set.
+- The trained model and TF-IDF vectorizer are serialized for reuse in the prediction pipeline.
+- Includes separate notebooks for preprocessing, training, and testing.
+- This serves as a **v0 prototype** for resume screening and AI-based job matching.
+
 # 🏗 Technology Stack
 
 ## Frontend
