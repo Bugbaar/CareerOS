@@ -23,7 +23,13 @@ export const getJobs = asyncHandler(async (req, res) => {
 
     const filter = { isActive: true };
     if (location) filter.location = { $regex: escapeRegex(location), $options: "i" };
+    if(location && typeof location !== "string"){
+      throw new ApiError(400, "location must be a string");
+    }
     if (company) filter.company = { $regex: escapeRegex(company), $options: "i" };
+    if(company && typeof company !== "string"){
+      throw new ApiError(400, "company must be a string");
+    }
     if (type) filter.type = type;
 
     const response = await cacheService.getOrSetCache(key, async () => {
