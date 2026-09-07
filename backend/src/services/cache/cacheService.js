@@ -8,6 +8,8 @@ if (!env.redisUrl) {
 const redis = new Redis(env.redisUrl);
 const pendingRequests = new Map();
 
+  let cacheVersion = 0;
+
 export const cacheService = {
   async get(key) {
     const value = await redis.get(key);
@@ -22,10 +24,16 @@ export const cacheService = {
       return pendingRequests.get(key);
     }
 
+    const version = cacheVersion;
+
     const pendingRequest = (async () => {
       try {
         const value = await fetchFunction();
-        await this.set(key, value, ttlSeconds);
+
+        if (version === cacheVersion) {
+          await this.set(key, value, ttlSeconds);
+        }
+        
         return value;
       } finally {
         pendingRequests.delete(key);
@@ -41,12 +49,23 @@ export const cacheService = {
   },
 
   async invalidate(pattern) {
-    let cursor = "0";
-    do {
-      const [nextCursor, keys] = await redis.scan(cursor, "MATCH", pattern, "COUNT", 100);
-      cursor = nextCursor;
-      if (keys.length) await redis.del(...keys);
-    } while (cursor !== "0");
-  },
+  cacheVersion++;
+
+  let cursor = "0";
+
+  do {
+    const [nextCursor, keys] = await redis.scan(
+      cursor,
+      "MATCH",
+      pattern,
+      "COUNT",
+      100
+    );
+
+    cursor = nextCursor;
+
+    if (keys.length) await redis.del(...keys);
+  } while (cursor !== "0");
+}
 
 };
