@@ -6,6 +6,8 @@ const redis = env.redisUrl
   : null;
 const memoryBuckets = new Map();
 
+const MEMORY_BUCKET_TTL = env.memoryUsageTimeLimit;
+const MAX_MEMORY_BUCKETS = env.maxMemoryBuckets;
 const LUA_TOKEN_BUCKET = `
   local countKey = KEYS[1]
   local refillKey = KEYS[2]
@@ -30,18 +32,36 @@ const LUA_TOKEN_BUCKET = `
 
 function memoryAllowed(key, capacity, refillRate) {
   const now = Date.now();
-  const current = memoryBuckets.get(key) || { tokens: capacity, updatedAt: now };
-  const elapsedSeconds = (now - current.updatedAt) / 1000;
-  current.tokens = Math.min(capacity, current.tokens + elapsedSeconds * refillRate);
-  current.updatedAt = now;
+  const current = memoryBuckets.get(key);
 
-  if (current.tokens < 1) {
-    memoryBuckets.set(key, current);
+  if (current && now - current.updatedAt > MEMORY_BUCKET_TTL) {
+    memoryBuckets.delete(key);
+  }
+
+  const bucket = memoryBuckets.get(key) || { tokens: capacity, updatedAt: now };
+
+  const elapsedSeconds = (now - bucket.updatedAt) / 1000;
+
+  bucket.tokens = Math.min(
+    capacity,
+    bucket.tokens + elapsedSeconds * refillRate
+  );
+
+  bucket.updatedAt = now;
+
+  if (bucket.tokens < 1) {
+    memoryBuckets.set(key, bucket);
     return false;
   }
 
-  current.tokens -= 1;
-  memoryBuckets.set(key, current);
+  bucket.tokens -= 1;
+  memoryBuckets.set(key, bucket);
+
+  if (memoryBuckets.size > MAX_MEMORY_BUCKETS) {
+    const oldestKey = memoryBuckets.keys().next().value;
+    memoryBuckets.delete(oldestKey);
+  }
+
   return true;
 }
 

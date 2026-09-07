@@ -1,4 +1,5 @@
 import "dotenv/config";
+import { memoryUsage } from "node:process";
 
 export const env = {
   port: Number(process.env.PORT || 8000),
@@ -8,4 +9,7 @@ export const env = {
   cacheTtlSeconds: Number(process.env.CACHE_TTL_SECONDS || 300),
   upstreamRequestsPerSecond: Number(process.env.UPSTREAM_REQUESTS_PER_SECOND || 1),
   amazonUrl: process.env.AMAZON_JOBS_URL || "https://www.amazon.jobs/en/search.json",
+  memoryUsageTimeLimit: Number(process.env.MEMORY_BUCKET_TTL || 10 * 60 * 1000),
+  maxMemoryBuckets: Number(process.env.MAX_MEMORY_BUCKETS || 10_000),
+
 };
