@@ -11,15 +11,23 @@ function escapeRegex(value) {
 
 export const getJobs = asyncHandler(async (req, res) => {
 
-    const { location, company, type } = req.query;
-    const page = Math.max(1, Number(req.query.page) || 1);
-    const limit = Math.min(100, Math.max(1, Number(req.query.limit) || 20));
+    const { location, company, page, limit, type } = req.query;
 
+    if (page !== undefined && (!Number.isInteger(Number(page)) || Number(page) < 1)) {
+      throw new ApiError(400, "Page must be a positive integer");
+    }
+    const currentPage = page ? Number(page) : 1;
+
+    if( limit !== undefined && (!Number.isInteger(Number(limit)) || Number(limit) < 1 || Number(limit) > 100)){
+      throw new ApiError(400, "Limit must be a positive integer between 1 and 100");
+    }
+    
+    const pageLimit = limit ? Number(limit) : 10;
     if (type && !["job", "internship"].includes(type)) {
       throw new ApiError(400, "type must be job or internship");
     }
 
-    const key = `jobs:page=${page}:limit=${limit}:location=${location || ""}:company=${company || ""}:type=${type || ""}`;
+    const key = `jobs:page=${currentPage}:limit=${pageLimit}:location=${location || ""}:company=${company || ""}:type=${type || ""}`;
 
     const filter = { isActive: true };
     if (location) filter.location = { $regex: escapeRegex(location), $options: "i" };
@@ -34,13 +42,13 @@ export const getJobs = asyncHandler(async (req, res) => {
 
     const response = await cacheService.getOrSetCache(key, async () => {
       const [jobs, total] = await Promise.all([
-        Job.find(filter).sort({ postedAt: -1, createdAt: -1 }).skip((page - 1) * limit).limit(limit).lean(),
+        Job.find(filter).sort({ postedAt: -1, createdAt: -1 }).skip((currentPage - 1) * pageLimit).limit(pageLimit).lean(),
         Job.countDocuments(filter)
       ]);
 
       return new ApiResponse(200, "Jobs fetched successfully", {
         jobs,
-        pagination: { page, limit, total, pages: Math.ceil(total / limit) }
+        pagination: { page: currentPage, limit: pageLimit, total, pages: Math.ceil(total / pageLimit) }
       });
     });
 
